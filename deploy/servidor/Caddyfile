@@ -1,4 +1,5 @@
-# Troca pelo teu domínio (por exemplo tasca-contas.duckdns.org).
-contas.exemplo.pt {
+# Domínio do servidor de contas.
+# Define TASCA_DOMINIO no ficheiro .env (vê .env.example).
+{$TASCA_DOMINIO:tasca-pcnflabs.duckdns.org} {
 	reverse_proxy contas:8080
 }

@@ -13,63 +13,66 @@ Chat e chamadas de voz **P2P**, feito em Rust. Os grupos vivem nos PCs dos utili
 - **Cada membro guarda uma cópia do histórico.** Se o PC do dono desaparecer, o grupo pode ser recuperado.
 - **Entra-se num grupo com um código de convite** (`tasca1...`) que o anfitrião gera.
 
+## O que já existe
+
+- Núcleo P2P: grupos, convites, mensagens, sincronização e histórico.
+- App desktop (Tauri) para Windows e app Android.
+- Chamadas de voz (Opus), com supressão de ruído (DeepFilterNet/RNNoise).
+- Servidor de contas (opcional) para guardar cofres de conta e caixas de mensagens.
+
 ## Estrutura
 
 | Pasta | O que é |
 |---|---|
 | `crates/tasca-core` | Núcleo: identidade, eventos assinados, SQLite, rede P2P |
-| `crates/tasca-cli` | Programa de teste em linha de comandos |
-| `apps/desktop` | Aplicação desktop (Tauri); a interface está em `apps/desktop/ui` |
-| `assets/brand` | Logos, ícones e paleta de cores |
+| `crates/tasca-cli` | Programa de teste no terminal |
+| `crates/tasca-servidor` | Servidor de contas/cofres (HTTP) |
+| `crates/tasca-voz` | Áudio/voz |
+| `apps/desktop` | Aplicação Tauri (Windows/Android) |
+| `deploy/servidor` | Docker + Caddy para o servidor de contas |
+| `site/` | Site público |
 
-## Experimentar (linha de comandos)
+## Testar no terminal
 
-Precisas do [Rust](https://rustup.rs). No PC do anfitrião:
+Precisas de ter o [Rust](https://rustup.rs/) instalado.
 
-```
-cargo run -p tasca-cli -- criar "Malta" --nome Tiago
-```
+### 1. Criar um grupo (dono)
 
-Aparece um convite `tasca1...`. Noutro PC (ou noutra janela, com outra pasta de dados):
-
-```
-cargo run -p tasca-cli -- --dados ./outro entrar tasca1... --nome Ze
-```
-
-Para voltar a abrir um grupo teu: `cargo run -p tasca-cli -- hospedar`.
-
-## Instalar no Windows
-
-Cada push para o `main` cria uma versão nova em [Releases](../../releases) (feita pelo GitHub Actions).
-Descarrega o `Tasca_..._x64-setup.exe` e instala. Ao abrir, a Tasca procura atualizações e instala-as sozinha.
-
-## Experimentar (aplicação desktop)
-
-```
-cargo run -p tasca-app
+```sh
+cargo run -p tasca-cli -- --nome "A tua tasca" criar "O meu grupo"
 ```
 
-Por agora a interface usa dados de teste; o núcleo P2P ainda não está ligado. Também dá para abrir `apps/desktop/ui/index.html` diretamente no browser.
+O programa mostra o **código de convite** (começa por `tasca1...`) e fica à espera.
 
-Opções úteis:
-- `--local` usa só a rede local, sem relays.
-- `--relay https://...` usa o teu próprio relay.
+### 2. Entrar noutro terminal (membro)
 
-Os dados ficam em `%APPDATA%\Tasca` no Windows.
-
-## Testes
-
-```
-cargo test
+```sh
+cargo run -p tasca-cli -- --nome "Outra pessoa" entrar "tasca1..."
 ```
 
-## Plano
+O que escreveres num terminal aparece no outro. Escreve `/sair` para sair.
 
-1. ✅ Núcleo de rede: grupos, convites, texto e histórico
-2. ✅ Aplicação desktop (Tauri) para Windows
-3. ✅ Chamadas de voz: Opus, o anfitrião reencaminha o áudio, supressão de ruído com
-   DeepFilterNet (ou RNNoise no modo leve). Câmara e partilha de ecrã pela rede vêm a seguir.
-4. Loja de plugins com aprovação da equipa
+> Cada terminal usa a sua identidade. Para usar uma identidade diferente, muda o nome ou passa `--dados caminho/da/pasta`.
+
+## Servidor de contas (deploy)
+
+```sh
+cd deploy/servidor
+cp .env.example .env   # define TASCA_DOMINIO
+docker compose up -d --build
+```
+
+- O Caddy trata do HTTPS automaticamente.
+- Os dados ficam no volume Docker `contas` (`/dados/contas.db`).
+- Faz backups regulares (ver `deploy/servidor/backup-contas.sh`).
+
+## Desenvolvimento
+
+```sh
+cargo fmt --all -- --check
+cargo clippy -p tasca-core -p tasca-servidor -p tasca-cli -p tasca-voz --all-targets -- -D warnings
+cargo test -p tasca-core -p tasca-servidor -p tasca-cli -p tasca-voz
+```
 
 ## Licença
 
