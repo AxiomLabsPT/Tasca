@@ -1,22 +1,51 @@
 # Servidor de contas + Caddy (HTTPS automático com Let's Encrypt).
-# Antes de arrancar, muda o domínio no Caddyfile. Arrancar: docker compose up -d --build
+# 1) cp .env.example .env  (e ajusta o domínio)
+# 2) docker compose up -d --build
 services:
   contas:
     build:
       context: ../..
       dockerfile: deploy/servidor/Dockerfile
     restart: unless-stopped
+    environment:
+      TASCA_ENDERECO: 0.0.0.0:8080
+      TASCA_DADOS: /dados/contas.db
+      TASCA_PROXY: "1"
     volumes:
       - contas:/dados
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   caddy:
     image: caddy:2
     restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data
+    depends_on:
+      contas:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   contas:
   caddy:

@@ -4,5 +4,7 @@ target/
 *.db-shm
 *.chave
 node_modules/
+.env
+*.original
 # Copiado da app pelo workflow site.yml
 site/assets/termos.js

@@ -6,10 +6,16 @@ COPY . .
 RUN cargo build --release -p tasca-servidor
 
 FROM debian:bookworm-slim
-RUN useradd --system --home /dados tasca && mkdir -p /dados && chown tasca /dados
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --home /dados tasca \
+    && mkdir -p /dados && chown tasca /dados
 COPY --from=build /src/target/release/tasca-servidor /usr/local/bin/tasca-servidor
 USER tasca
 ENV TASCA_ENDERECO=0.0.0.0:8080 TASCA_DADOS=/dados/contas.db TASCA_PROXY=1
 VOLUME /dados
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["curl", "-fsS", "http://127.0.0.1:8080/healthz"]
 CMD ["tasca-servidor"]

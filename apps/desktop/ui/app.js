@@ -2566,10 +2566,16 @@
   async function trySend(channelId, m) {
     m.pending = true; m.failed = false;
     const localId = m.id;
+    // cada tentativa tem o seu prazo: o de uma tentativa antiga não marca a nova como falhada
+    const vez = (m.tentativa = (m.tentativa || 0) + 1);
     try {
       const r = await api.send_message({ channelId, text: m.text, replyTo: m.replyTo ? m.replyTo.id : undefined, files: m.files });
       Object.assign(m, r, { failed: false });
       seen.add(String(m.id));
+      // a confirmação pode ter chegado antes da resposta do envio: não volta a ficar "a enviar"
+      if (confirmadas.has(String(m.id))) m.pending = false;
+      // privadas: o servidor respondeu, está entregue (não há eco das escritas aqui)
+      if (String(channelId).startsWith("dm-")) m.pending = false;
       // se o eco já tinha chegado com o número verdadeiro, fica só esta
       const outra = S.messages.find((x) => x !== m && String(x.id) === String(m.id));
       if (outra) { if (!outra.pending) m.pending = false; S.messages = S.messages.filter((x) => x !== outra); }
@@ -2580,10 +2586,13 @@
     }
     if (S.view === "chat") rerenderKeepInput();
     setTimeout(() => {
-      if (m.pending && !m.failed) { m.pending = false; m.failed = true; if (S.view === "chat") rerenderKeepInput(); }
-    }, 20000);
+      if (m.tentativa === vez && m.pending && !m.failed) { m.pending = false; m.failed = true; if (S.view === "chat") rerenderKeepInput(); }
+    }, 25000);
     return localId;
   }
+  // mensagens minhas já confirmadas (para quando a confirmação chega antes da resposta do envio)
+  const confirmadas = new Set();
+  const confirmar = (id) => { if (confirmadas.size > 500) confirmadas.clear(); confirmadas.add(String(id)); };
   api.on("message_failed", ({ channelId, id }) => {
     const m = S.messages.find((x) => x.id === id);
     if (m && channelId === S.channelId) { m.pending = false; m.failed = true; if (S.view === "chat") rerenderKeepInput(); }
@@ -2699,7 +2708,11 @@
       // eco da mensagem que acabaste de escrever aqui, antes de o envio responder:
       // é a que já está na lista (ainda com número provisório), não uma nova
       if (message.from === "me") {
-        const minha = S.messages.find((x) => String(x.id).startsWith("tmp-") && x.from === "me" && (x.text || "") === (message.text || ""));
+        // só se houver uma com este texto: com várias iguais ("oi", "oi") não se sabe qual é,
+        // e fica a do eco até a resposta do envio dizer qual é qual (aí junta-as)
+        const iguais = S.messages.filter((x) => String(x.id).startsWith("tmp-") && x.from === "me" && (x.text || "") === (message.text || ""));
+        const minha = iguais.length === 1 ? iguais[0] : null;
+        if (!message.pending) confirmar(message.id);
         if (minha) { minha.id = message.id; minha.pending = !!message.pending; minha.failed = false; seen.add(String(message.id)); rerenderKeepInput(); return; }
       }
       S.messages.push(message); markRead(channelId); render(); return;
@@ -2767,6 +2780,7 @@
     try { S.people = await api.list_people(); rerenderKeepInput(); } catch (x) { console.warn(x); }
   }, 50));
   api.on("message_ack", ({ channelId, id }) => {
+    confirmar(id);
     const m = S.messages.find((x) => String(x.id) === String(id));
     if (m && channelId === S.channelId) {
       m.pending = false;
@@ -2931,7 +2945,7 @@
     if (!window.TASCA_MOBILE || window.api.isMock) return;
     try {
       if (!appVersion) appVersion = (await window.__TAURI__.core.invoke("app_info")).version;
-      const r = await fetch("https://api.github.com/repos/RubenFernandes2004/Tasca/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
+      const r = await fetch("https://api.github.com/repos/FrameForge-Beta/Tasca/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const rel = await r.json();
       const latest = String(rel.tag_name || "").replace(/^v/, "");

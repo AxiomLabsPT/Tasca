@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependências do sistema
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Formato
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (núcleo e servidor)
+        run: cargo clippy -p tasca-core -p tasca-servidor -p tasca-cli -p tasca-voz --all-targets -- -D warnings
+
+      - name: Testes (núcleo e servidor)
+        run: cargo test -p tasca-core -p tasca-servidor -p tasca-cli -p tasca-voz
