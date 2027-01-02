@@ -76,4 +76,4 @@ cargo test -p tasca-core -p tasca-servidor -p tasca-cli -p tasca-voz
 
 ## Licença
 
-MIT ou Apache-2.0, à tua escolha.
+[Apache License 2.0](LICENSE). As versões publicadas até aqui com a opção MIT continuam também disponíveis nesses termos.
