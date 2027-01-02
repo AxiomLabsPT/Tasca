@@ -81,7 +81,7 @@
           </ul></div>
         </div>
         <div class="fim">
-          <span>© ${new Date().getFullYear()} Tasca. Código aberto, licença MIT ou Apache 2.0.</span>
+          <span>© ${new Date().getFullYear()} Tasca. Código aberto, licença Apache 2.0.</span>
           <span class="versao-rodape"></span>
         </div>
       </div>
